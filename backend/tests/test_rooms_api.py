@@ -1,0 +1,49 @@
+"""Tests for the REST endpoints, using FastAPI's test client (no real server needed)."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(create_app())
+
+
+def test_create_room(client):
+    response = client.post("/rooms", json={"username": "elzem"})
+    assert response.status_code == 201
+    body = response.json()
+    assert body["host"] == "elzem"
+    assert body["participants"] == ["elzem"]
+
+
+def test_join_room(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    response = client.post(f"/rooms/{code}/join", json={"username": "marco"})
+    assert response.status_code == 200
+    assert response.json()["participants"] == ["elzem", "marco"]
+
+
+def test_get_room(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    response = client.get(f"/rooms/{code}")
+    assert response.status_code == 200
+    assert response.json()["code"] == code
+
+
+def test_join_unknown_room_returns_404(client):
+    response = client.post("/rooms/NOPE00/join", json={"username": "marco"})
+    assert response.status_code == 404
+
+
+def test_join_with_taken_username_returns_409(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    response = client.post(f"/rooms/{code}/join", json={"username": "elzem"})
+    assert response.status_code == 409
+
+
+def test_empty_username_is_rejected(client):
+    response = client.post("/rooms", json={"username": ""})
+    assert response.status_code == 422

@@ -29,6 +29,22 @@ frontend/   React application
 docs/       Report and design notes
 ```
 
+## Running the backend
+
+Requires Python 3.12+. From the `backend/` folder:
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+
+uvicorn app.main:app --reload   # start the server on http://localhost:8000
+pytest                          # run the tests
+```
+
+Open http://localhost:8000/docs to try the API from the browser.
+
 ## Status
 
-Work in progress. Setup and run instructions will be added as the project grows.
+Work in progress. Currently implemented: creating, joining and viewing rooms (single backend, in-memory storage).
