@@ -45,8 +45,26 @@ class RoomService:
             raise RoomNotFound(code)
         return room
 
+    def add_to_queue(self, code: str, track_id: str) -> Room:
+        room = self.get_room(code)
+        room.queue.append(track_id)
+        self._store.save(room)
+        return room
+
     def _new_code(self) -> str:
         while True:
             code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
             if not self._store.exists(code):
                 return code
+
+    def play(self, code: str) -> Room:
+        room = self.get_room(code)
+        room.playback.is_playing = True
+        self._store.save(room)
+        return room
+
+    def pause(self, code: str) -> Room:
+        room = self.get_room(code)
+        room.playback.is_playing = False
+        self._store.save(room)
+        return room

@@ -2,9 +2,24 @@
 
 from dataclasses import dataclass, field
 
+@dataclass
+class Track:
+    id: str
+    title: str
+    artist: str
+    duration: int # in seconds
+
+@dataclass
+class Playback:
+    track_id: str | None = None
+    is_playing: bool = False
+    position: float = 0.0 # in seconds in the song
+    updated_at: float = 0.0 # timestamp in seconds when the position was last saved
 
 @dataclass
 class Room:
     code: str
     host: str
     participants: list[str] = field(default_factory=list)
+    queue: list[str] = field(default_factory=list) # holds only track ids
+    playback: Playback = field(default_factory=Playback)

@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.api import rooms
+from app.api import rooms, catalogue
 from app.services.rooms import RoomService
 from app.storage.memory import InMemoryRoomStore
 
@@ -15,6 +15,7 @@ def create_app() -> FastAPI:
     app.state.room_service = RoomService(InMemoryRoomStore())
 
     app.include_router(rooms.router)
+    app.include_router(catalogue.router)
 
     @app.get("/")
     def hello() -> dict:

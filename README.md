@@ -31,19 +31,45 @@ docs/       Report and design notes
 
 ## Running the backend
 
-Requires Python 3.12+. From the `backend/` folder:
+Requires Python 3.12+. Run all commands from the `backend/` folder.
+
+### First time only
+
+Create a virtual environment and install the libraries:
 
 ```
+cd backend
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS / Linux
+.venv\Scripts\activate
 pip install -r requirements.txt
-
-uvicorn app.main:app --reload   # start the server on http://localhost:8000
-pytest                          # run the tests
 ```
 
-Open http://localhost:8000/docs to try the API from the browser.
+On macOS / Linux, activate with `source .venv/bin/activate` instead.
+
+### Every time
+
+1. Open a terminal in the project folder, then activate the environment and start the server:
+
+   ```
+   cd backend
+   .venv\Scripts\activate
+   uvicorn app.main:app --reload
+   ```
+
+2. Wait for the line `Application startup complete.` and leave the terminal open.
+3. Open http://localhost:8000/docs in the browser to try the API.
+4. Press `Ctrl+C` in the terminal to stop the server.
+
+With `--reload`, the server restarts by itself whenever a Python file is saved. Rooms are kept in memory,
+so every restart deletes them.
+
+### Running the tests
+
+With the environment activated:
+
+```
+python -m pytest
+```
 
 ## Status
 
