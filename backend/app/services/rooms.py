@@ -8,6 +8,7 @@ import string
 
 from app.models import Room
 from app.storage.memory import InMemoryRoomStore
+from app.storage.catalogue import get_tracks
 
 CODE_ALPHABET = string.ascii_uppercase + string.digits
 CODE_LENGTH = 6
@@ -18,6 +19,10 @@ class RoomNotFound(Exception):
 
 
 class UsernameTaken(Exception):
+    pass
+
+
+class TrackNotFound(Exception):
     pass
 
 
@@ -47,6 +52,8 @@ class RoomService:
 
     def add_to_queue(self, code: str, track_id: str) -> Room:
         room = self.get_room(code)
+        if not any(track.id == track_id for track in get_tracks()):
+            raise TrackNotFound(track_id)
         room.queue.append(track_id)
         self._store.save(room)
         return room

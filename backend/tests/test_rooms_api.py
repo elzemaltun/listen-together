@@ -47,3 +47,19 @@ def test_join_with_taken_username_returns_409(client):
 def test_empty_username_is_rejected(client):
     response = client.post("/rooms", json={"username": ""})
     assert response.status_code == 422
+
+
+def test_add_to_queue(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    response = client.post(f"/rooms/{code}/queue", json={"track_id": "2"})
+    assert response.status_code == 200
+    assert response.json()["queue"] == ["2"]
+
+    response = client.post(f"/rooms/{code}/queue", json={"track_id": "3"})
+    assert response.status_code == 200
+    assert response.json()["queue"] == ["2", "3"]
+
+def test_add_unknown_track_to_queue_returns_404(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    response = client.post(f"/rooms/{code}/queue", json={"track_id": "999"})
+    assert response.status_code == 404
