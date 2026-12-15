@@ -1,6 +1,7 @@
 """Tests for the room rules, without any server or HTTP."""
 
 import pytest
+import time
 
 from app.services.rooms import RoomNotFound, RoomService, TrackNotFound, UsernameTaken, NoTracksInQueue
 from app.storage.memory import InMemoryRoomStore
@@ -83,3 +84,18 @@ def test_play_with_no_tracks_in_queue_fails(service):
     room = service.create_room("elzem")
     with pytest.raises(NoTracksInQueue):
         service.play(room.code)
+
+def test_resume_continues_from_paused_position(service, monkeypatch):
+    now = [1000.0]  # the fake clock
+    monkeypatch.setattr(time, "time", lambda: now[0]) # time.time() now returns now[0]
+
+    room = service.create_room("elzem")
+    service.add_to_queue(room.code, "2")
+    service.play(room.code) #t = 1000.0
+    now[0] = 1010.0; service.pause(room.code) #t = 1010.0
+    assert room.playback.position == 10.0 #10 seconds played
+    now[0] = 1060.0; service.play(room.code) #50 seconds later, resume
+    assert room.playback.position == 10.0 #position should still be 10 seconds
+    assert room.playback.updated_at == 1060.0
+    now[0] = 1075.0; service.pause(room.code) #15 seconds later, pause
+    assert room.playback.position == 25.0 #position should now be 25 seconds

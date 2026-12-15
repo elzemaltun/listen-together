@@ -85,6 +85,7 @@ class RoomService:
                 # No tracks in queue
                 raise NoTracksInQueue()
         room.playback.is_playing = True
+        room.playback.updated_at = time.time()
         self._store.save(room)
         return room
 
@@ -93,6 +94,7 @@ class RoomService:
         if room.playback.is_playing == True:
             room.playback.position += time.time() - room.playback.updated_at
             room.playback.is_playing = False
+            room.playback.updated_at = time.time()
         self._store.save(room)
         return room
 
