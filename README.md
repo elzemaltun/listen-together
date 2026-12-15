@@ -74,3 +74,20 @@ python -m pytest
 ## Status
 
 Work in progress. Currently implemented: creating, joining and viewing rooms (single backend, in-memory storage).
+
+## Known issues
+
+- **Removing a duplicated song:** `remove_from_queue` removes the first copy of a track, not necessarily the one the user chose. Fix: remove by queue position instead of track id.
+- **Song end is not detected:** nothing moves the room to the next track when a song finishes. Plan: browsers report "track ended" and the server ignores duplicate reports.
+- **Rooms are lost on restart:** rooms live in memory until MongoDB is added.
+- **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
+
+## Design decisions
+
+- **Jukebox model:** a song leaves the queue when it starts playing, so there is no "previous". Possible extension: a `history` list.
+- **Duplicates allowed:** the same track can be in the queue more than once.
+- **Queue stores track ids only:** titles and durations come from the catalogue.
+- **Fixed catalogue:** tracks are a Python list in `storage/catalogue.py`.
+- **Server owns playback state:** clients send actions (play, pause, skip), never positions, so there is one source of truth.
+- **No authentication:** anyone with the room code can change the room.
+- **Layered backend:** api / services / storage; clean or hexagonal architecture was considered too heavy for this size.

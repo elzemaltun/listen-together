@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.rooms import RoomNotFound, RoomService, TrackNotFound, UsernameTaken
+from app.services.rooms import RoomNotFound, RoomService, TrackNotFound, UsernameTaken, NoTracksInQueue
 from app.storage.memory import InMemoryRoomStore
 
 
@@ -45,14 +45,41 @@ def test_join_with_taken_username_fails(service):
     with pytest.raises(UsernameTaken):
         service.join_room(room.code, "elzem")
 
+
 def test_add_to_queue_adds_track(service):
     room = service.create_room("elzem")
     updated = service.add_to_queue(room.code, "2")
     updated = service.add_to_queue(room.code, "3")
     assert updated.queue == ["2", "3"]
 
+
 def test_add_non_existent_track_fails(service):
     room = service.create_room("elzem")
     with pytest.raises(TrackNotFound):
         service.add_to_queue(room.code, "999")
     assert room.queue == []
+
+
+def test_play_and_pause(service):
+    room = service.create_room("elzem")
+    service.add_to_queue(room.code, "2")
+    service.play(room.code)
+    assert room.playback.is_playing == True
+    service.pause(room.code)
+    assert room.playback.is_playing == False
+
+
+def test_skip_to_next_track(service):
+    room = service.create_room("elzem")
+    service.add_to_queue(room.code, "2")
+    service.add_to_queue(room.code, "3")
+    service.play(room.code)
+    assert room.playback.track_id == "2"
+    service.skip(room.code)
+    assert room.playback.track_id == "3"
+
+
+def test_play_with_no_tracks_in_queue_fails(service):
+    room = service.create_room("elzem")
+    with pytest.raises(NoTracksInQueue):
+        service.play(room.code)

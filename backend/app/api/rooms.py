@@ -7,8 +7,8 @@ call the service, and translate the result (or error) into an HTTP response.
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.models import Room
-from app.services.rooms import RoomNotFound, RoomService, UsernameTaken, TrackNotFound
+from app.models import Room, Playback
+from app.services.rooms import RoomNotFound, RoomService, UsernameTaken, TrackNotFound, NoTracksInQueue
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -28,10 +28,11 @@ class RoomResponse(BaseModel):
     host: str
     participants: list[str]
     queue: list[str]
+    playback: Playback
 
     @classmethod
     def from_room(cls, room: Room) -> "RoomResponse":
-        return cls(code=room.code, host=room.host, participants=room.participants, queue=room.queue)
+        return cls(code=room.code, host=room.host, participants=room.participants, queue=room.queue, playback=room.playback)
 
 
 # --- Dependency: gives each endpoint the shared RoomService ---
@@ -75,6 +76,42 @@ def get_room(code: str, service: RoomService = Depends(get_room_service)) -> Roo
 def add_to_queue(code: str, track_id: TrackRequest , service: RoomService = Depends(get_room_service)) -> RoomResponse:
     try:
         room = service.add_to_queue(code, track_id.track_id)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    except TrackNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    return RoomResponse.from_room(room)
+
+@router.post("/{code}/play")
+def play(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+    try:
+        room = service.play(code)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    except NoTracksInQueue:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No tracks in queue")
+    return RoomResponse.from_room(room)
+
+@router.post("/{code}/pause")
+def pause(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+    try:
+        room = service.pause(code)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    return RoomResponse.from_room(room)
+
+@router.post("/{code}/skip")
+def skip(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+    try:
+        room = service.skip(code)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    return RoomResponse.from_room(room)
+
+@router.delete("/{code}/queue/")
+def remove_from_queue(code: str, track_id: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+    try:
+        room = service.remove_from_queue(code, track_id)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except TrackNotFound:

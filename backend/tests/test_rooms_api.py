@@ -59,7 +59,28 @@ def test_add_to_queue(client):
     assert response.status_code == 200
     assert response.json()["queue"] == ["2", "3"]
 
+
 def test_add_unknown_track_to_queue_returns_404(client):
     code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
     response = client.post(f"/rooms/{code}/queue", json={"track_id": "999"})
     assert response.status_code == 404
+
+def test_play_pause(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    client.post(f"/rooms/{code}/queue", json={"track_id": "2"})
+    response = client.post(f"/rooms/{code}/play")
+    assert response.status_code == 200
+    assert response.json()["playback"]["is_playing"] is True
+    assert response.json()["playback"]["track_id"] == "2"
+    response = client.post(f"/rooms/{code}/pause")
+    assert response.status_code == 200
+    assert response.json()["playback"]["is_playing"] is False
+
+def test_skip(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    client.post(f"/rooms/{code}/queue", json={"track_id": "2"})
+    client.post(f"/rooms/{code}/queue", json={"track_id": "3"})
+    client.post(f"/rooms/{code}/play")
+    response = client.post(f"/rooms/{code}/skip")
+    assert response.status_code == 200
+    assert response.json()["playback"]["track_id"] == "3"

@@ -5,8 +5,9 @@ This file knows nothing about HTTP or about how rooms are stored.
 
 import secrets
 import string
+import time
 
-from app.models import Room
+from app.models import Playback, Room
 from app.storage.memory import InMemoryRoomStore
 from app.storage.catalogue import get_tracks
 
@@ -23,6 +24,10 @@ class UsernameTaken(Exception):
 
 
 class TrackNotFound(Exception):
+    pass
+
+
+class NoTracksInQueue(Exception):
     pass
 
 
@@ -58,6 +63,14 @@ class RoomService:
         self._store.save(room)
         return room
 
+    def remove_from_queue(self, code: str, track_id: str) -> Room:
+        room = self.get_room(code)
+        if track_id not in room.queue:
+            raise TrackNotFound(track_id)
+        room.queue.remove(track_id)
+        self._store.save(room)
+        return room
+
     def _new_code(self) -> str:
         while True:
             code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
@@ -66,12 +79,33 @@ class RoomService:
 
     def play(self, code: str) -> Room:
         room = self.get_room(code)
+        if room.playback.track_id is None:
+            self._start_next_track(room)
+            if room.playback.track_id is None:
+                # No tracks in queue
+                raise NoTracksInQueue()
         room.playback.is_playing = True
         self._store.save(room)
         return room
 
     def pause(self, code: str) -> Room:
         room = self.get_room(code)
-        room.playback.is_playing = False
+        if room.playback.is_playing == True:
+            room.playback.position += time.time() - room.playback.updated_at
+            room.playback.is_playing = False
         self._store.save(room)
         return room
+
+    def skip(self, code: str) -> Room:
+        room = self.get_room(code)
+        self._start_next_track(room)
+        self._store.save(room)
+        return room
+
+    def _start_next_track(self, room: Room) -> None:
+        if not room.queue:
+            room.playback = Playback()
+            return
+        room.playback.track_id = room.queue.pop(0)
+        room.playback.position = 0.0
+        room.playback.updated_at = time.time()
