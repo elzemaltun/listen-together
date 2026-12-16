@@ -8,6 +8,7 @@ class Track:
     title: str
     artist: str
     duration: int # in seconds
+    file_path: str
 
 @dataclass
 class Playback:

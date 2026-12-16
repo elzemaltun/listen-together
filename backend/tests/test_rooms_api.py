@@ -2,8 +2,10 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from pathlib import Path
 
 from app.main import create_app
+from app.storage.catalogue import get_tracks
 
 
 @pytest.fixture
@@ -112,3 +114,8 @@ def test_vote_skip(client):
     assert response.status_code == 200
     # assert response.json()["votes_to_skip"] == ["elzem", "marco"]
     assert response.json()["playback"]["track_id"] is None  # track skipped
+
+
+def test_every_catalogue_file_exists():
+    for track in get_tracks():
+        assert Path(track.file_path).exists(), f"missing file: {track.file_path}"
