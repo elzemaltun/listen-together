@@ -84,3 +84,15 @@ def test_skip(client):
     response = client.post(f"/rooms/{code}/skip")
     assert response.status_code == 200
     assert response.json()["playback"]["track_id"] == "3"
+
+def test_adding_song_notifies_connected_tab(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+
+    with client.websocket_connect(f"/rooms/{code}/ws") as tab:
+        tab.receive_json()                         # 1st message: the room on connect
+
+        client.post(f"/rooms/{code}/queue", json={"track_id": "3"})
+
+        message = tab.receive_json()               # 2nd message: the broadcast
+        assert message["type"] == "room_updated"
+        assert message["room"]["queue"] == ["3"]

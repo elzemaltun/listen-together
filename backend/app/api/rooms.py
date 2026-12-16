@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.models import Room, Playback
 from app.services.rooms import RoomNotFound, RoomService, UsernameTaken, TrackNotFound, NoTracksInQueue
+from app.realtime.connections import ConnectionManager
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -41,6 +42,14 @@ def get_room_service(request: Request) -> RoomService:
     return request.app.state.room_service
 
 
+def get_connection_manager(request: Request) -> ConnectionManager:
+    return request.app.state.connection_manager
+
+async def notify_room(manager: ConnectionManager, room: Room)-> None:
+    message = {"type": "room_updated", "room": RoomResponse.from_room(room).model_dump()}
+    await manager.broadcast(room.code, message)
+
+
 # --- Endpoints ---
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -52,15 +61,20 @@ def create_room(
 
 
 @router.post("/{code}/join")
-def join_room(
-    code: str, body: UsernameRequest, service: RoomService = Depends(get_room_service)
-) -> RoomResponse:
+async def join_room(
+    code: str, 
+    body: UsernameRequest,
+    service: RoomService = Depends(get_room_service),
+    manager: ConnectionManager = Depends(get_connection_manager)
+    ) -> RoomResponse:
+
     try:
         room = service.join_room(code, body.username)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except UsernameTaken:
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already in this room")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)
 
 
@@ -73,47 +87,57 @@ def get_room(code: str, service: RoomService = Depends(get_room_service)) -> Roo
     return RoomResponse.from_room(room)
 
 @router.post("/{code}/queue")
-def add_to_queue(code: str, track_id: TrackRequest , service: RoomService = Depends(get_room_service)) -> RoomResponse:
+async def add_to_queue(
+    code: str, 
+    track_id: TrackRequest ,
+    service: RoomService = Depends(get_room_service),
+    manager: ConnectionManager = Depends(get_connection_manager)
+    ) -> RoomResponse:
     try:
         room = service.add_to_queue(code, track_id.track_id)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except TrackNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)
 
 @router.post("/{code}/play")
-def play(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+async def play(code: str, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
     try:
         room = service.play(code)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except NoTracksInQueue:
         raise HTTPException(status.HTTP_409_CONFLICT, "No tracks in queue")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)
 
 @router.post("/{code}/pause")
-def pause(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+async def pause(code: str, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
     try:
         room = service.pause(code)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)
 
 @router.post("/{code}/skip")
-def skip(code: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+async def skip(code: str, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
     try:
         room = service.skip(code)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)
 
 @router.delete("/{code}/queue/")
-def remove_from_queue(code: str, track_id: str, service: RoomService = Depends(get_room_service)) -> RoomResponse:
+async def remove_from_queue(code: str, track_id: str, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
     try:
         room = service.remove_from_queue(code, track_id)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except TrackNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    await notify_room(manager, room)
     return RoomResponse.from_room(room)

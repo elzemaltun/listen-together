@@ -29,6 +29,37 @@ frontend/   React application
 docs/       Report and design notes
 ```
 
+## Backend structure
+
+```
+                           BROWSER (each tab)
+              │ HTTP requests                ║ WebSocket (opened by the browser)
+              ▼                              ▼
+   ┌──────────────────────────┐   ┌────────────────────────────┐
+   │ api/rooms.py             │   │ api/ws.py                  │   PRESENTATION
+   │ api/catalogue.py         │   │ (accepts WebSocket         │   (entry points)
+   │ (actions)                │   │  connections)              │
+   └─────┬───────────┬────────┘   └─────────────┬──────────────┘
+         │           │ broadcast                │ connect / disconnect
+         │           ▼                          ▼
+         │     ┌─────────────────────────────────────────┐
+         │     │ realtime/ConnectionManager              │──► pushes the new room
+         │     │ (remembers open tabs, per room)         │    to every open tab
+         │     └─────────────────────────────────────────┘
+         ▼
+   ┌──────────────────────────┐
+   │ services/rooms.py        │   BUSINESS LOGIC
+   └─────┬────────────────────┘
+         ▼
+   ┌──────────────────────────┐
+   │ storage/memory.py        │   DATA ACCESS
+   │ storage/catalogue.py     │
+   └──────────────────────────┘
+
+main.py: creates RoomService + ConnectionManager, keeps them in app.state,
+         and plugs in the routers.
+```
+
 ## Running the backend
 
 Requires Python 3.12+. Run all commands from the `backend/` folder.
@@ -62,6 +93,15 @@ On macOS / Linux, activate with `source .venv/bin/activate` instead.
 
 With `--reload`, the server restarts by itself whenever a Python file is saved. Rooms are kept in memory,
 so every restart deletes them.
+
+### Connecting from another computer
+
+Both computers must be on the same network (e.g. the same Wi-Fi).
+
+1. Start the server with `uvicorn app.main:app --reload --host 0.0.0.0` so it accepts outside connections.
+2. Find this computer's IP with `ipconfig` (look for **IPv4 Address**, e.g. `192.168.1.23`).
+3. On the other computer, open `http://<that IP>:8000/docs`.
+4. If Windows asks, allow Python through the firewall on **private networks** only.
 
 ### Running the tests
 
