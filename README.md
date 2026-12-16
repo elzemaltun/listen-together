@@ -111,6 +111,24 @@ With the environment activated:
 python -m pytest
 ```
 
+### Watching live updates in the browser
+
+Until the frontend exists, the browser console can act as a client that listens to a room.
+
+1. Create a room in http://localhost:8000/docs and copy its code.
+2. In another tab, open http://localhost:8000/, press `F12` and go to **Console**.
+3. Paste this, replacing `ABC123` with the room code (if Chrome blocks pasting, type `allow pasting` first):
+
+   ```js
+   ws = new WebSocket("ws://localhost:8000/rooms/ABC123/ws");
+   ws.onmessage = (e) => console.log(JSON.parse(e.data));
+   ```
+
+4. The console prints the current room immediately.
+5. Change the room from `/docs` (join, add to queue, play, pause, skip). A new message appears in the console without reloading.
+
+Saving a Python file restarts the server (`--reload`), which deletes all rooms and closes the connection.
+
 ## Status
 
 Work in progress. Currently implemented: creating, joining and viewing rooms (single backend, in-memory storage).
