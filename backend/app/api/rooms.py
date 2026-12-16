@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.models import Room, Playback
-from app.services.rooms import RoomNotFound, RoomService, UsernameTaken, TrackNotFound, NoTracksInQueue
+from app.services.rooms import RoomNotFound, RoomService, UsernameTaken, TrackNotFound, NoTracksInQueue, NotInRoom
 from app.realtime.connections import ConnectionManager
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -30,10 +30,18 @@ class RoomResponse(BaseModel):
     participants: list[str]
     queue: list[str]
     playback: Playback
+    votes_to_skip: list[str]
 
     @classmethod
     def from_room(cls, room: Room) -> "RoomResponse":
-        return cls(code=room.code, host=room.host, participants=room.participants, queue=room.queue, playback=room.playback)
+        return cls(
+            code=room.code,
+            host=room.host,
+            participants=room.participants,
+            queue=room.queue,
+            playback=room.playback,
+            votes_to_skip=room.votes_to_skip
+        )
 
 
 # --- Dependency: gives each endpoint the shared RoomService ---
@@ -128,6 +136,17 @@ async def skip(code: str, service: RoomService = Depends(get_room_service), mana
         room = service.skip(code)
     except RoomNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    await notify_room(manager, room)
+    return RoomResponse.from_room(room)
+
+@router.post("/{code}/vote-skip")
+async def vote_skip(code: str, body: UsernameRequest, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
+    try:
+        room = service.vote_skip(code, body.username)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
+    except NotInRoom:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Username not in room")
     await notify_room(manager, room)
     return RoomResponse.from_room(room)
 

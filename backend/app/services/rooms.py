@@ -31,6 +31,10 @@ class NoTracksInQueue(Exception):
     pass
 
 
+class NotInRoom(Exception):
+    pass
+
+
 class RoomService:
     def __init__(self, store: InMemoryRoomStore) -> None:
         self._store = store
@@ -104,7 +108,19 @@ class RoomService:
         self._store.save(room)
         return room
 
+    def vote_skip(self, code: str, username: str) -> Room:
+        room = self.get_room(code)
+        if username not in room.participants:
+            raise NotInRoom(username)
+        if username not in room.votes_to_skip:
+            room.votes_to_skip.append(username)
+        if len(room.votes_to_skip) >= (len(room.participants) // 2) + 1:
+            self._start_next_track(room)
+        self._store.save(room)
+        return room
+
     def _start_next_track(self, room: Room) -> None:
+        room.votes_to_skip.clear()
         if not room.queue:
             room.playback = Playback()
             return

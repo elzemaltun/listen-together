@@ -96,3 +96,19 @@ def test_adding_song_notifies_connected_tab(client):
         message = tab.receive_json()               # 2nd message: the broadcast
         assert message["type"] == "room_updated"
         assert message["room"]["queue"] == ["3"]
+
+def test_vote_skip(client):
+    code = client.post("/rooms", json={"username": "elzem"}).json()["code"]
+    client.post(f"/rooms/{code}/join", json={"username": "marco"})
+    client.post(f"/rooms/{code}/queue", json={"track_id": "2"})
+    client.post(f"/rooms/{code}/play")
+
+    response = client.post(f"/rooms/{code}/vote-skip", json={"username": "elzem"})
+    assert response.status_code == 200
+    assert response.json()["votes_to_skip"] == ["elzem"]
+    assert response.json()["playback"]["track_id"] == "2"
+
+    response = client.post(f"/rooms/{code}/vote-skip", json={"username": "marco"})
+    assert response.status_code == 200
+    # assert response.json()["votes_to_skip"] == ["elzem", "marco"]
+    assert response.json()["playback"]["track_id"] is None  # track skipped

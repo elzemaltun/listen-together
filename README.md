@@ -131,7 +131,13 @@ Saving a Python file restarts the server (`--reload`), which deletes all rooms a
 
 ## Status
 
-Work in progress. Currently implemented: creating, joining and viewing rooms (single backend, in-memory storage).
+Work in progress. Single backend with in-memory storage. Currently implemented:
+
+- Creating, joining and viewing rooms
+- Catalogue of tracks
+- Shared queue: add and remove tracks
+- Playback: play, pause and skip, with position tracking
+- Live updates: every room change is pushed to connected tabs over WebSocket
 
 ## Known issues
 

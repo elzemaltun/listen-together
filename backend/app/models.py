@@ -23,3 +23,4 @@ class Room:
     participants: list[str] = field(default_factory=list)
     queue: list[str] = field(default_factory=list) # holds only track ids
     playback: Playback = field(default_factory=Playback)
+    votes_to_skip: list[str] = field(default_factory=list) # holds usernames of people who voted to skip the current track
