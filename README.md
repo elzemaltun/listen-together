@@ -178,6 +178,7 @@ Work in progress. Single backend with in-memory storage. Currently implemented:
 - **Song end is not detected:** nothing moves the room to the next track when a song finishes. Plan: browsers report "track ended" and the server ignores duplicate reports.
 - **Rooms are lost on restart:** rooms live in memory until MongoDB is added.
 - **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
+- **No "leave room":** users stay in `participants` after closing the tab, so they cannot rejoin with the same name (409) and still count in the skip vote majority.
 
 ## Design decisions
 

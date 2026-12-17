@@ -7,11 +7,29 @@ export default function App() {
   const [me, setMe] = useState(null);
   const [room, setRoom] = useState(null);
   const [catalogue, setCatalogue] = useState([]); 
+  const [error, setError] = useState(null); 
 
+  
   useEffect(() => {
     // Load the catalogue when the page first opens, runs only once
     fetch("/catalogue").then((response) => response.json()).then((tracks) => setCatalogue(tracks));
   }, []);
+
+  useEffect(() => {
+  async function restore() {
+    const saved = sessionStorage.getItem("session");
+    if (!saved) return;                                  // first visit: show the join page
+    const session = JSON.parse(saved);
+    const response = await fetch(`/rooms/${session.code}`);   // GET, not join (join would give 409)
+    if (!response.ok) {                                  // room is gone (server restarted)
+      sessionStorage.removeItem("session");
+      return;
+    }
+    setMe(session.me);
+    setRoom(await response.json());
+  }
+  restore();
+}, []);
 
   async function createRoom(username) {
     const response = await fetch("/rooms", {
@@ -19,9 +37,15 @@ export default function App() {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ username }),
     });
-    const newRoom = await response.json();
+    const data = await response.json();
+    if (!response.ok) {
+      setError(data.detail);
+      return;
+    }
+    setError(null);
     setMe(username);
-    setRoom(newRoom);
+    setRoom(data);
+    sessionStorage.setItem("session", JSON.stringify({ code: data.code, me: username }));
   }
 
   async function joinRoom(code, username) {
@@ -30,10 +54,18 @@ export default function App() {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ username }),
     });
-    const joinedRoom = await response.json();
+    const data = await response.json();
+    if (!response.ok) {
+      // if usrname is already taken show an error msg
+      setError(data.detail);
+      return;
+    }
+    setError(null);
     setMe(username);
-    setRoom(joinedRoom);
+    setRoom(data);
+    sessionStorage.setItem("session", JSON.stringify({ code: data.code, me: username }));
   }
+
 
   async function send(path, body){
     const response = await fetch(`/rooms/${room.code}/${path}`, {
@@ -61,7 +93,7 @@ export default function App() {
   };
 
   if (!room) {
-    return <JoinScreen onCreate={createRoom} onJoin={joinRoom} />;
+    return <JoinScreen onCreate={createRoom} onJoin={joinRoom} error={error} />;
   }
 
   return (
