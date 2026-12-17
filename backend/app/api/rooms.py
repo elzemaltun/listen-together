@@ -61,9 +61,7 @@ async def notify_room(manager: ConnectionManager, room: Room)-> None:
 # --- Endpoints ---
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_room(
-    body: UsernameRequest, service: RoomService = Depends(get_room_service)
-) -> RoomResponse:
+def create_room(body: UsernameRequest, service: RoomService = Depends(get_room_service)) -> RoomResponse:
     room = service.create_room(body.username)
     return RoomResponse.from_room(room)
 

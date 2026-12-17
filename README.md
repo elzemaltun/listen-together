@@ -129,6 +129,39 @@ Until the frontend exists, the browser console can act as a client that listens 
 
 Saving a Python file restarts the server (`--reload`), which deletes all rooms and closes the connection.
 
+## Running the frontend
+
+Requires Node.js 20+. Run all commands from the `frontend/` folder.
+
+```
+npm install        # first time only
+npm run dev        # start the page on http://localhost:5173
+```
+
+The page forwards `/rooms`, `/catalogue` and `/audio` to the backend on port 8000 (see `vite.config.js`), so start the backend too.
+
+All buttons call the real backend. Other tabs do not update live yet (WebSocket not connected in the frontend), and audio does not play yet.
+
+## Debugging a request
+
+When a button does nothing, find which layer is wrong:
+
+1. **See what the page sends:** `F12` → **Network** → click the failed (red) request. Check the URL, method, **Payload** and **Response**.
+2. **Compare with `/docs`:** if the page's request differs from the correct one, the bug is in the frontend code.
+3. **Send the correct request with curl to port 8000:** if it fails, the bug is in the backend.
+4. **Send it to port 5173:** if it works on 8000 but fails here, the bug is in the forwarding (`vite.config.js`).
+
+The status code says where to look: `404` = wrong URL, `422` = wrong body (the `detail` names the field), `500` = the backend crashed.
+
+Use curl from a **Git Bash** terminal (PowerShell's `curl` is a different command and breaks JSON quotes):
+
+```bash
+curl -i -X POST http://localhost:8000/rooms -H "Content-Type: application/json" -d '{"username":"elzem"}'
+curl -i http://localhost:8000/rooms/ABC123
+```
+
+`-X` = method, `-H` = header, `-d` = body, `-i` = also show the status.
+
 ## Status
 
 Work in progress. Single backend with in-memory storage. Currently implemented:
