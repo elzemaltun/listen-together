@@ -140,7 +140,7 @@ npm run dev        # start the page on http://localhost:5173
 
 The page forwards `/rooms`, `/catalogue` and `/audio` to the backend on port 8000 (see `vite.config.js`), so start the backend too.
 
-All buttons call the real backend. Other tabs do not update live yet (WebSocket not connected in the frontend), and audio does not play yet.
+All buttons call the real backend, and other tabs update live through the WebSocket. Each tab remembers its room in `sessionStorage`, so a refresh keeps you in the room. Audio does not play yet.
 
 ## Debugging a request
 

@@ -8,6 +8,7 @@ export default function App() {
   const [room, setRoom] = useState(null);
   const [catalogue, setCatalogue] = useState([]); 
   const [error, setError] = useState(null); 
+  const [connected, setConnected] = useState(false);
 
   
   useEffect(() => {
@@ -29,7 +30,29 @@ export default function App() {
     setRoom(await response.json());
   }
   restore();
-}, []);
+  }, []);
+
+  const roomCode = room ? room.code : null;
+  
+  useEffect(() => {
+    if (!roomCode) return;
+    const ws = new WebSocket(`ws://${window.location.host}/rooms/${roomCode}/ws`);
+    ws.onopen = () => setConnected(true);
+    ws.onclose = () => setConnected(false);
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.type === "room_updated") {
+        setRoom(message.room);
+      }
+    };
+
+    return() => {
+      ws.onclose = null;
+      ws.close();
+    };
+  }, [roomCode]);
+
+
 
   async function createRoom(username) {
     const response = await fetch("/rooms", {
@@ -101,7 +124,7 @@ export default function App() {
       room={room}
       catalogue={catalogue}
       me={me}
-      connected={true}
+      connected={connected}
       position={room.playback.position}
       actions={actions}
     />
