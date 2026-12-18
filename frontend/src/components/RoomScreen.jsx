@@ -3,6 +3,7 @@ import NowPlaying from "./NowPlaying.jsx";
 import PlayerBar from "./PlayerBar.jsx";
 import Queue from "./Queue.jsx";
 import RoomHeader from "./RoomHeader.jsx";
+import AudioPlayer from "./AudioPlayer.jsx";
 
 // The room page: puts the header, library, queue and player together.
 export default function RoomScreen({ room, catalogue, me, connected, position, actions }) {
@@ -23,6 +24,11 @@ export default function RoomScreen({ room, catalogue, me, connected, position, a
         track={current}
         isPlaying={room.playback.is_playing}
         listeners={room.participants.length}
+      />
+
+      <AudioPlayer
+        track={current}
+        playback={room.playback}
       />
 
       <main className="room-grid">
