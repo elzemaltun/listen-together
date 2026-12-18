@@ -39,7 +39,7 @@ export default function RoomScreen({ room, catalogue, me, connected, position, a
       <PlayerBar
         track={current}
         isPlaying={room.playback.is_playing}
-        position={position}
+        playback={room.playback}
         votes={room.votes_to_skip.length}
         participantCount={room.participants.length}
         hasVoted={room.votes_to_skip.includes(me)}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { currentPosition } from "../utils.js";
 
 // Plays the room's current song in this tab. It has no buttons: the room state decides.
 export default function AudioPlayer({ track, playback }){
@@ -8,11 +9,12 @@ export default function AudioPlayer({ track, playback }){
     useEffect(() => {
         const audio = audioRef.current;
         if (src && playback.is_playing){
+            audio.currentTime = currentPosition(playback);
             audio.play()
         } else {
             audio.pause()
         }
-    }, [src, playback.is_playing]);
+    }, [src, playback.is_playing, playback.updated_at]);
     
     return <audio ref={audioRef} src={src}/>;
 }

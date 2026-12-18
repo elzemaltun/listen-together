@@ -741,3 +741,48 @@ ul {
     opacity: 1;
   }
 }
+
+/* ---------- Sound unlock (shown when the browser blocks autoplay) ---------- */
+
+.unlock-audio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 64px);
+  max-width: 1136px;
+  margin: 24px auto 0;
+  padding: 14px 18px;
+  border: 1px solid rgba(155, 140, 255, 0.35);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.unlock-audio:hover {
+  border-color: var(--accent);
+  background: rgba(155, 140, 255, 0.22);
+}
+
+.unlock-audio svg {
+  flex: none;
+  color: var(--accent-strong);
+  animation: unlock-pulse 1.6s ease-in-out infinite;
+}
+
+.unlock-audio strong {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+@keyframes unlock-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (max-width: 860px) {
+  .unlock-audio {
+    width: calc(100% - 32px);
+    margin-top: 18px;
+  }
+}

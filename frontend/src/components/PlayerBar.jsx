@@ -1,13 +1,23 @@
 import { PauseIcon, PlayIcon, SkipIcon, VoteIcon } from "../icons.jsx";
-import { formatTime, votesNeeded } from "../utils.js";
+import { formatTime, votesNeeded, currentPosition } from "../utils.js";
 import Cover from "./Cover.jsx";
+import { useEffect, useState } from "react";
 
 // Bottom bar: what is playing, the controls, progress and skip votes.
 // `position` is the current second in the song; computing it live is part of syncing.
 export default function PlayerBar({
-  track, isPlaying, position, votes, participantCount, hasVoted,
-  onPlay, onPause, onSkip, onVote,
+  track, isPlaying, votes, participantCount, hasVoted,
+  onPlay, onPause, onSkip, onVote, playback
 }) {
+  const [position, setPosition] = useState(currentPosition(playback));
+
+  useEffect(() => {
+    setPosition(currentPosition(playback));
+    if (!playback.is_playing) return; // if paused, the bar stays still
+    const timer = setInterval(() => setPosition(currentPosition(playback)), 500);
+    return () => clearInterval(timer);
+  }, [playback]);
+
   const duration = track?.duration ?? 0;
   const progress = duration ? Math.min(100, (position / duration) * 100) : 0;
   const needed = votesNeeded(participantCount);

@@ -21,3 +21,11 @@ export function initials(name) {
 export function votesNeeded(participantCount) {
   return Math.floor(participantCount / 2) + 1;
 }
+
+// where the song is right now used by progress bar too
+// the server stores snapshot: "at updated_at, the song was at position"
+export function currentPosition(playback){
+  if(!playback.is_playing) return playback.position;
+  const now = Date.now() / 1000; // date.now() is in miliseconds, python's time.tim() in seconds
+  return now - playback.updated_at + playback.position;
+}

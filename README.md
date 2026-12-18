@@ -136,11 +136,12 @@ Requires Node.js 20+. Run all commands from the `frontend/` folder.
 ```
 npm install        # first time only
 npm run dev        # start the page on http://localhost:5173
+npm test           # run the frontend tests (Vitest)
 ```
 
 The page forwards `/rooms`, `/catalogue` and `/audio` to the backend on port 8000 (see `vite.config.js`), so start the backend too.
 
-All buttons call the real backend, and other tabs update live through the WebSocket. Each tab remembers its room in `sessionStorage`, so a refresh keeps you in the room. Audio does not play yet.
+All buttons call the real backend, and other tabs update live through the WebSocket. Each tab remembers its room in `sessionStorage`, so a refresh keeps you in the room. Audio plays in every tab, starting at the room's current second.
 
 ## Debugging a request
 
@@ -179,6 +180,7 @@ Work in progress. Single backend with in-memory storage. Currently implemented:
 - **Rooms are lost on restart:** rooms live in memory until MongoDB is added.
 - **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
 - **No "leave room":** users stay in `participants` after closing the tab, so they cannot rejoin with the same name (409) and still count in the skip vote majority.
+- **Sound may be blocked after a refresh:** Firefox and Safari refuse `play()` until the user clicks on the page (`NotAllowedError`); Chrome and Opera did not block it in our tests. Planned fix: a "Tap to listen" banner (styles already in `styles.css`).
 
 ## Design decisions
 

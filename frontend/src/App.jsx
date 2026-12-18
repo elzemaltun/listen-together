@@ -125,7 +125,6 @@ export default function App() {
       catalogue={catalogue}
       me={me}
       connected={connected}
-      position={room.playback.position}
       actions={actions}
     />
   );
