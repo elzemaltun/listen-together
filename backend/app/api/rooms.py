@@ -24,6 +24,11 @@ class TrackRequest(BaseModel):
     track_id: str
 
 
+class TrackEndedRequest(BaseModel):
+    track_id: str
+    updated_at: float
+    
+
 class RoomResponse(BaseModel):
     code: str
     host: str
@@ -145,6 +150,16 @@ async def vote_skip(code: str, body: UsernameRequest, service: RoomService = Dep
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     except NotInRoom:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Username not in room")
+    await notify_room(manager, room)
+    return RoomResponse.from_room(room)
+
+
+@router.post("/{code}/track-ended")
+async def track_ended(code: str, body: TrackEndedRequest, service: RoomService = Depends(get_room_service), manager: ConnectionManager = Depends(get_connection_manager)) -> RoomResponse:
+    try:
+        room = service.track_ended(code, body.track_id, body.updated_at)
+    except RoomNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Room not found")
     await notify_room(manager, room)
     return RoomResponse.from_room(room)
 

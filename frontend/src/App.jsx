@@ -113,6 +113,10 @@ export default function App() {
     pause: () => send("pause"),
     skip: () => send("skip"),
     voteSkip: () => send("vote-skip", { username: me }),
+    trackEnded: () => send("track-ended", {
+      track_id: room.playback.track_id,
+      updated_at: room.playback.updated_at,
+    })
   };
 
   if (!room) {

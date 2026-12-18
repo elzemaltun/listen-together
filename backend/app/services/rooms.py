@@ -119,6 +119,16 @@ class RoomService:
         self._store.save(room)
         return room
 
+    def track_ended(self, code: str, track_id: str, updated_at: float) -> Room:
+        room = self.get_room(code)
+        playback = room.playback
+        # every tab reports when a song ends but we only need the first report
+        # once we moved to the next track, track_id and updated_at changes
+        if playback.is_playing and playback.track_id == track_id and playback.updated_at == updated_at:
+            self._start_next_track(room)
+            self._store.save(room)
+        return room
+
     def _start_next_track(self, room: Room) -> None:
         room.votes_to_skip.clear()
         if not room.queue:

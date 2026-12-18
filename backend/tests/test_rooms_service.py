@@ -99,3 +99,30 @@ def test_resume_continues_from_paused_position(service, monkeypatch):
     assert room.playback.updated_at == 1060.0
     now[0] = 1075.0; service.pause(room.code) #15 seconds later, pause
     assert room.playback.position == 25.0 #position should now be 25 seconds
+
+def test_track_ended(service):
+    room = service.create_room("elzem")
+    service.add_to_queue(room.code, "2")
+    service.add_to_queue(room.code, "1")
+    room = service.play(room.code)
+    room = service.track_ended(room.code, "2", room.playback.updated_at)
+    assert room.playback.track_id == "1"
+
+def test_last_track_ending_stops_playback(service):
+    room = service.create_room("elzem")
+    service.add_to_queue(room.code, "1")
+    room = service.play(room.code)
+    room = service.track_ended(room.code, "1", room.playback.updated_at)
+    assert room.playback.track_id is None
+    assert room.playback.is_playing is False
+
+def test_track_ended_reported_by_every_tab_moves_only_once(service):
+    room = service.create_room("elzem")
+    for track_id in ["1", "2", "3"]:
+        service.add_to_queue(room.code, track_id)
+    room = service.play(room.code)
+    seen = room.playback.updated_at                 # the snapshot every tab saw
+    service.track_ended(room.code, "1", seen)       # tab 1
+    room = service.track_ended(room.code, "1", seen)  # tab 2: duplicate
+    assert room.playback.track_id == "2"
+    assert room.queue == ["3"]                      # only one song was used up

@@ -29,6 +29,7 @@ export default function RoomScreen({ room, catalogue, me, connected, position, a
       <AudioPlayer
         track={current}
         playback={room.playback}
+        onEnded={actions.trackEnded}
       />
 
       <main className="room-grid">
