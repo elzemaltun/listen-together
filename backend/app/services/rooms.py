@@ -8,7 +8,6 @@ import string
 import time
 
 from app.models import Playback, Room
-from app.storage.memory import InMemoryRoomStore
 from app.storage.catalogue import get_tracks
 
 CODE_ALPHABET = string.ascii_uppercase + string.digits
@@ -36,7 +35,8 @@ class NotInRoom(Exception):
 
 
 class RoomService:
-    def __init__(self, store: InMemoryRoomStore) -> None:
+    def __init__(self, store) -> None:
+        # store: any object with get(), save() and exists(), e.g. InMemoryRoomStore or MongoRoomStore
         self._store = store
 
     def create_room(self, username: str) -> Room:

@@ -24,9 +24,10 @@ not on building a full music streaming service.
 ## Repository layout
 
 ```
-backend/    FastAPI application
-frontend/   React application
-docs/       Report and design notes
+backend/             FastAPI application (+ Dockerfile)
+frontend/            React application (+ Dockerfile, nginx.conf)
+docs/                Report and design notes
+docker-compose.yml   Starts MongoDB, backend and frontend together
 ```
 
 ## Backend structure
@@ -111,6 +112,8 @@ With the environment activated:
 python -m pytest
 ```
 
+The MongoDB tests (`test_mongo_store.py`) run only when MongoDB is up (`docker compose up -d mongo`); otherwise they are skipped.
+
 ### Watching live updates in the browser
 
 Until the frontend exists, the browser console can act as a client that listens to a room.
@@ -143,6 +146,38 @@ The page forwards `/rooms`, `/catalogue` and `/audio` to the backend on port 800
 
 All buttons call the real backend, and other tabs update live through the WebSocket. Each tab remembers its room in `sessionStorage`, so a refresh keeps you in the room. Audio plays in every tab, starting at the room's current second.
 
+## Running everything with Docker
+
+Requires Docker Desktop (running). Use two terminals, both in the repository root.
+
+**Terminal 1: start everything and watch the logs** (this terminal stays busy):
+
+```
+docker compose up --build      # build the images and start mongo, backend, frontend
+```
+
+Open http://localhost:8080 (API docs: http://localhost:8080/docs). `Ctrl+C` here stops everything.
+
+**Terminal 2: everything else, while terminal 1 is running:**
+
+| Command | What it does |
+|---|---|
+| `docker compose ps` | List the containers and their status (mongo should be `healthy`) |
+| `docker compose logs backend` | Show the backend's log: the requests that reached it |
+| `docker compose exec mongo mongosh listen_together --eval "db.rooms.find()"` | Show the rooms stored in MongoDB |
+| `docker compose restart backend` | Restart only the backend. Rooms stay; refresh the tab to reconnect |
+| `docker compose down` | Stop and remove the containers. Rooms stay (they are in a Docker volume) |
+| `docker compose down -v` | Same, and also delete the MongoDB data (clean start) |
+| `docker compose up -d mongo` | Start only MongoDB, in the background (for dev mode or the Mongo tests) |
+
+After `docker compose down`, start again in terminal 1 with `docker compose up`.
+
+- **After changing code, keep `--build`:** an image is a snapshot of the code at build time. Without `--build`, Docker reuses the old image and your changes do not appear.
+- **Only Docker is needed** to run the app this way; `.venv` and `npm install` are only for development mode.
+- **nginx** (in the frontend container) serves the page and forwards `/rooms`, `/catalogue`, `/audio` to the backend, like the Vite proxy in development.
+- **MongoDB only, for local development:** `docker compose up -d mongo`, then start uvicorn with `MONGO_URL` set (PowerShell: `$env:MONGO_URL="mongodb://localhost:27017/?directConnection=true"`). Without `MONGO_URL` the backend keeps rooms in memory.
+- **`directConnection=true`:** MongoDB runs as a one-member replica set (needed later for change streams); this option tells the driver to talk to that one server directly.
+
 ## Debugging a request
 
 When a button does nothing, find which layer is wrong:
@@ -165,19 +200,23 @@ curl -i http://localhost:8000/rooms/ABC123
 
 ## Status
 
-Work in progress. Single backend with in-memory storage. Currently implemented:
+Work in progress. Single backend; rooms in MongoDB (Docker) or in memory. Currently implemented:
 
 - Creating, joining and viewing rooms
 - Catalogue of tracks
 - Shared queue: add and remove tracks
 - Playback: play, pause and skip, with position tracking
+- Skip voting (majority) and automatic next track when a song ends (duplicate reports ignored)
 - Live updates: every room change is pushed to connected tabs over WebSocket
+- Synchronized audio in every tab, with a live progress bar
+- MongoDB storage and Docker Compose setup
 
 ## Known issues
 
 - **Removing a duplicated song:** `remove_from_queue` removes the first copy of a track, not necessarily the one the user chose. Fix: remove by queue position instead of track id.
-- **Song end is not detected:** nothing moves the room to the next track when a song finishes. Plan: browsers report "track ended" and the server ignores duplicate reports.
-- **Rooms are lost on restart:** rooms live in memory until MongoDB is added.
+- **Rooms are lost on restart (in-memory mode only):** without `MONGO_URL` rooms live in memory. With MongoDB they are kept.
+- **Database calls block briefly:** the service uses the synchronous PyMongo driver inside async endpoints, so each MongoDB call pauses the server for about a millisecond. Fine at this scale; fix: the async driver.
+- **Live updates don't cross backends:** with 2+ backends (`docker compose up --build --scale backend=2`), a change is pushed only to the tabs connected to the backend that handled it; other tabs see it after a refresh. Fix next: MongoDB change streams.
 - **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
 - **No "leave room":** users stay in `participants` after closing the tab, so they cannot rejoin with the same name (409) and still count in the skip vote majority.
 - **Sound may be blocked after a refresh:** Firefox and Safari refuse `play()` until the user clicks on the page (`NotAllowedError`); Chrome and Opera did not block it in our tests. Planned fix: a "Tap to listen" banner (styles already in `styles.css`).
