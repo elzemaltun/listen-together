@@ -58,9 +58,13 @@ def get_room_service(request: Request) -> RoomService:
 def get_connection_manager(request: Request) -> ConnectionManager:
     return request.app.state.connection_manager
 
+def room_message(room: Room) -> dict:
+    return {"type": "room_updated", "room": RoomResponse.from_room(room).model_dump()}
+
 async def notify_room(manager: ConnectionManager, room: Room)-> None:
-    message = {"type": "room_updated", "room": RoomResponse.from_room(room).model_dump()}
-    await manager.broadcast(room.code, message)
+    if manager.pushed_by_database:
+        return # MongoDB mode: the change stream listener pushes it, from every backend
+    await manager.broadcast(room.code, room_message(room))
 
 
 # --- Endpoints ---

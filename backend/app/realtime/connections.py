@@ -7,6 +7,7 @@ class ConnectionManager:
     def __init__(self) -> None:
         # room code -> the open WebSockets of everyone watching that room
         self._rooms: dict[str, list[WebSocket]] = {}
+        self.pushed_by_database = False # True in MongoDB mode: updates come from the change stream, not from the endpoints
 
     async def connect(self, code: str, websocket: WebSocket) -> None:
         await websocket.accept()

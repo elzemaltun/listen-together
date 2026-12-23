@@ -21,7 +21,7 @@ class MongoRoomStore:
         document = self._rooms.find_one({"_id": code})
         if document is None:
             return None
-        return _to_room(document)
+        return to_room(document)
 
     def save(self, room: Room) -> None:
         # upsert=True: insert the room if it is new, replace it if it exists
@@ -37,7 +37,7 @@ def _to_document(room: Room) -> dict:
     return document
 
 
-def _to_room(document: dict) -> Room:
+def to_room(document: dict) -> Room:
     return Room(
         code=document["_id"],
         host=document["host"],

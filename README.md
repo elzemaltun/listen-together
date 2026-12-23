@@ -61,6 +61,27 @@ main.py: creates RoomService + ConnectionManager, keeps them in app.state,
          and plugs in the routers.
 ```
 
+### How a click reaches every tab (several backends)
+
+| Part | Its job | Faces |
+|---|---|---|
+| Endpoints (`api/rooms.py`) | receive clicks and save the room to MongoDB | tabs → backend |
+| Listener (`realtime/changes.py`) | hears "a room changed!" from MongoDB | MongoDB → backend |
+| Manager (`realtime/connections.py`) | holds the open WebSockets and pushes the room to its own tabs | backend → tabs |
+
+```
+                 ① save
+Tab A ──HTTP──> Backend 1 ─────────> MongoDB
+                                        │ ② "room ABC123 changed!" (to EVERY listener)
+                    ┌───────────────────┴───────────────────┐
+                    ▼                                       ▼
+          Backend 1: listener                      Backend 2: listener
+                    │ ③                                     │ ③
+          Backend 1: manager ──WS──> Tab A        Backend 2: manager ──WS──> Tab B
+```
+
+① The endpoint saves the room. ② MongoDB tells every backend's listener. ③ Each listener hands the room to its own manager, which pushes it to its tabs. Backends never talk to each other directly.
+
 ## Running the backend
 
 Requires Python 3.12+. Run all commands from the `backend/` folder.
@@ -200,7 +221,7 @@ curl -i http://localhost:8000/rooms/ABC123
 
 ## Status
 
-Work in progress. Single backend; rooms in MongoDB (Docker) or in memory. Currently implemented:
+Work in progress. One or more backends; rooms in MongoDB (Docker) or in memory. Currently implemented:
 
 - Creating, joining and viewing rooms
 - Catalogue of tracks
@@ -210,13 +231,13 @@ Work in progress. Single backend; rooms in MongoDB (Docker) or in memory. Curren
 - Live updates: every room change is pushed to connected tabs over WebSocket
 - Synchronized audio in every tab, with a live progress bar
 - MongoDB storage and Docker Compose setup
+- Several backends (`--scale backend=2`): every change reaches every tab, whichever backend it is connected to
 
 ## Known issues
 
 - **Removing a duplicated song:** `remove_from_queue` removes the first copy of a track, not necessarily the one the user chose. Fix: remove by queue position instead of track id.
 - **Rooms are lost on restart (in-memory mode only):** without `MONGO_URL` rooms live in memory. With MongoDB they are kept.
 - **Database calls block briefly:** the service uses the synchronous PyMongo driver inside async endpoints, so each MongoDB call pauses the server for about a millisecond. Fine at this scale; fix: the async driver.
-- **Live updates don't cross backends:** with 2+ backends (`docker compose up --build --scale backend=2`), a change is pushed only to the tabs connected to the backend that handled it; other tabs see it after a refresh. Fix next: MongoDB change streams.
 - **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
 - **No "leave room":** users stay in `participants` after closing the tab, so they cannot rejoin with the same name (409) and still count in the skip vote majority.
 - **Sound may be blocked after a refresh:** Firefox and Safari refuse `play()` until the user clicks on the page (`NotAllowedError`); Chrome and Opera did not block it in our tests. Planned fix: a "Tap to listen" banner (styles already in `styles.css`).
@@ -230,3 +251,4 @@ Work in progress. Single backend; rooms in MongoDB (Docker) or in memory. Curren
 - **Server owns playback state:** clients send actions (play, pause, skip), never positions, so there is one source of truth.
 - **No authentication:** anyone with the room code can change the room.
 - **Layered backend:** api / services / storage; clean or hexagonal architecture was considered too heavy for this size.
+- **MongoDB as the message bus:** backends never talk to each other; each one listens to MongoDB change streams and pushes changes to its own tabs, so backends stay stateless.

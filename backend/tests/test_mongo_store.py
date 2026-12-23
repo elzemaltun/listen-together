@@ -4,6 +4,7 @@ If MongoDB is not reachable, these tests are skipped (not failed).
 """
 
 import os
+import asyncio
 
 import pytest
 from pymongo import MongoClient
@@ -12,10 +13,18 @@ from pymongo.errors import PyMongoError
 from app.models import Playback, Room
 from app.services.rooms import RoomService
 from app.storage.mongo import MongoRoomStore
+from app.realtime.changes import push_room_changes
 
 MONGO_URL = os.environ.get("TEST_MONGO_URL", "mongodb://localhost:27017/?directConnection=true")
 TEST_DB = "listen_together_test"  # a separate database, so tests never touch real rooms
 
+class FakeManager:
+    # stands for ConnectionManager, remembers what would have been sent to the tabs
+    def __init__(self):
+        self.sent = []
+
+    async def broadcast(self, code, message):
+        self.sent.append((code, message))
 
 @pytest.fixture
 def store():
@@ -64,3 +73,21 @@ def test_two_backends_share_the_same_rooms(store):
     backend_b.join_room(room.code, "marco")
 
     assert backend_a.get_room(room.code).participants == ["elzem", "marco"]
+
+@pytest.mark.anyio #for pytest to run async function
+async def test_two_backends_receive_updates(store):
+    manager = FakeManager()
+    listener = asyncio.create_task(push_room_changes(MONGO_URL, manager, database=TEST_DB))
+    await asyncio.sleep(0.5)                       # let the listener start watching
+
+    store.save(Room(code="ABC123", host="elzem"))  # e.g. a save made by ANOTHER backend
+
+    for _ in range(50):                            # wait up to 5 s for the push
+        if manager.sent:
+            break
+        await asyncio.sleep(0.1)
+    listener.cancel()
+
+    code, message = manager.sent[0]
+    assert code == "ABC123"
+    assert message["room"]["host"] == "elzem"
