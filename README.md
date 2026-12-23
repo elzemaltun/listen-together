@@ -175,6 +175,7 @@ Requires Docker Desktop (running). Use two terminals, both in the repository roo
 
 ```
 docker compose up --build      # build the images and start mongo, backend, frontend
+docker compose up --build --scale backend=2 --no-attach mongo   # two backends, without MongoDB's log lines
 ```
 
 Open http://localhost:8080 (API docs: http://localhost:8080/docs). `Ctrl+C` here stops everything.
@@ -186,18 +187,20 @@ Open http://localhost:8080 (API docs: http://localhost:8080/docs). `Ctrl+C` here
 | `docker compose ps` | List the containers and their status (mongo should be `healthy`) |
 | `docker compose logs backend` | Show the backend's log: the requests that reached it |
 | `docker compose exec mongo mongosh listen_together --eval "db.rooms.find()"` | Show the rooms stored in MongoDB |
-| `docker compose restart backend` | Restart only the backend. Rooms stay; refresh the tab to reconnect |
+| `docker compose restart backend` | Restart only the backend. Rooms stay; tabs reconnect by themselves |
 | `docker compose down` | Stop and remove the containers. Rooms stay (they are in a Docker volume) |
 | `docker compose down -v` | Same, and also delete the MongoDB data (clean start) |
 | `docker compose up -d mongo` | Start only MongoDB, in the background (for dev mode or the Mongo tests) |
+| `docker stop listen-together-backend-2` | Stop one backend, to simulate a crash (names: `docker compose ps`) |
+| `docker start listen-together-backend-2` | Start it again |
 
 After `docker compose down`, start again in terminal 1 with `docker compose up`.
 
 - **After changing code, keep `--build`:** an image is a snapshot of the code at build time. Without `--build`, Docker reuses the old image and your changes do not appear.
 - **Only Docker is needed** to run the app this way; `.venv` and `npm install` are only for development mode.
-- **nginx** (in the frontend container) serves the page and forwards `/rooms`, `/catalogue`, `/audio` to the backend, like the Vite proxy in development.
+- **nginx** (in the frontend container) serves the page and forwards `/rooms`, `/catalogue`, `/audio` to the backends, like the Vite proxy in development. It takes turns between backends and asks Docker's DNS again every 5 s, so a stopped backend is skipped and a restarted one is used again.
 - **MongoDB only, for local development:** `docker compose up -d mongo`, then start uvicorn with `MONGO_URL` set (PowerShell: `$env:MONGO_URL="mongodb://localhost:27017/?directConnection=true"`). Without `MONGO_URL` the backend keeps rooms in memory.
-- **`directConnection=true`:** MongoDB runs as a one-member replica set (needed later for change streams); this option tells the driver to talk to that one server directly.
+- **`directConnection=true`:** MongoDB runs as a one-member replica set (needed for change streams); this option tells the driver to talk to that one server directly.
 
 ## Debugging a request
 
@@ -232,6 +235,7 @@ Work in progress. One or more backends; rooms in MongoDB (Docker) or in memory. 
 - Synchronized audio in every tab, with a live progress bar
 - MongoDB storage and Docker Compose setup
 - Several backends (`--scale backend=2`): every change reaches every tab, whichever backend it is connected to
+- Automatic reconnect: if a tab's backend stops, the tab reconnects through nginx to a running one and gets the current room
 
 ## Known issues
 

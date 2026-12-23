@@ -36,18 +36,28 @@ export default function App() {
   
   useEffect(() => {
     if (!roomCode) return;
-    const ws = new WebSocket(`ws://${window.location.host}/rooms/${roomCode}/ws`);
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-      if (message.type === "room_updated") {
-        setRoom(message.room);
-      }
-    };
+    let ws; // the current connection (a new one after every reconnect)
+    let retryTimer; // the waiting "try again" timer
+    function connect() {
+      ws = new WebSocket(`ws://${window.location.host}/rooms/${roomCode}/ws`);
+      ws.onopen = () => setConnected(true);
+      ws.onclose = () => {
+        setConnected(false);
+        retryTimer = setTimeout(connect, 1000); // connection lost: try again in 1s
+      };
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        if (message.type === "room_updated") {
+          setRoom(message.room);
+        }
+      };
+    }
+
+    connect();
 
     return() => {
-      ws.onclose = null;
+      clearTimeout(retryTimer) //we left the room: cancel a waiting retry
+      ws.onclose = null; // closing on purpose: don't reconnect
       ws.close();
     };
   }, [roomCode]);
