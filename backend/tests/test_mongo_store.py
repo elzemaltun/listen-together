@@ -10,7 +10,7 @@ import pytest
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from app.models import Playback, Room
+from app.models import Playback, Room, VersionConflict
 from app.services.rooms import RoomService
 from app.storage.mongo import MongoRoomStore
 from app.realtime.changes import push_room_changes
@@ -59,9 +59,49 @@ def test_unknown_room_is_none(store):
 
 def test_saving_again_replaces_the_room(store):
     store.save(Room(code="ABC123", host="elzem"))
-    store.save(Room(code="ABC123", host="elzem", queue=["1"]))
+    room = store.get("ABC123")     # read it back, with its version
+    room.queue.append("1")
+    store.save(room)
     assert store.get("ABC123").queue == ["1"]
     assert store.exists("ABC123") is True
+
+
+def test_saving_an_old_copy_is_rejected(store):
+    store.save(Room(code="ABC123", host="elzem"))
+    copy_a = store.get("ABC123")   # backend A reads the room
+    copy_b = store.get("ABC123")   # backend B reads the same version
+
+    copy_a.queue.append("1")
+    store.save(copy_a)             # A saves first
+
+    copy_b.queue.append("2")
+    with pytest.raises(VersionConflict):
+        store.save(copy_b)         # B's copy is out of date: rejected, not overwritten
+
+    assert store.get("ABC123").queue == ["1"]
+
+
+class AnotherBackendSavesFirst(MongoRoomStore):
+    """Right before our first save, another backend adds song "2" to the same room."""
+    raced = False
+
+    def save(self, room):
+        if not self.raced:
+            self.raced = True
+            other_backend = MongoRoomStore(MONGO_URL, database=TEST_DB)
+            other_copy = other_backend.get(room.code)
+            other_copy.queue.append("2")
+            other_backend.save(other_copy)
+        super().save(room)
+
+
+def test_no_song_is_lost_when_two_backends_add_at_once(store):
+    store.save(Room(code="ABC123", host="elzem"))
+    service = RoomService(AnotherBackendSavesFirst(MONGO_URL, database=TEST_DB))
+
+    service.add_to_queue("ABC123", "1")   # conflicts once, then retries on the fresh room
+
+    assert store.get("ABC123").queue == ["2", "1"]   # both songs are kept
 
 
 def test_two_backends_share_the_same_rooms(store):

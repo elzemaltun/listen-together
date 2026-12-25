@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from pymongo import MongoClient
 
-from app.models import Playback, Room
+from app.models import Playback, Room, VersionConflict
 
 
 class MongoRoomStore:
@@ -24,8 +24,16 @@ class MongoRoomStore:
         return to_room(document)
 
     def save(self, room: Room) -> None:
-        # upsert=True: insert the room if it is new, replace it if it exists
-        self._rooms.replace_one({"_id": room.code}, _to_document(room), upsert=True)
+        read_version = room.version
+        room.version += 1
+        if read_version == 0:
+            self._rooms.insert_one(_to_document(room))
+            return
+        # replace the room only if it has the same version it read
+        result = self._rooms.replace_one({"_id": room.code, "version": read_version}, _to_document(room))
+        if result.matched_count == 0:
+            raise VersionConflict(room.code)
+        
 
     def exists(self, code: str) -> bool:
         return self._rooms.count_documents({"_id": code}, limit=1) > 0
@@ -45,4 +53,5 @@ def to_room(document: dict) -> Room:
         queue=document["queue"],
         playback=Playback(**document["playback"]),
         votes_to_skip=document["votes_to_skip"],
+        version=document["version"],
     )
