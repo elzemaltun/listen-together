@@ -236,13 +236,13 @@ Work in progress. One or more backends; rooms in MongoDB (Docker) or in memory. 
 - MongoDB storage and Docker Compose setup
 - Several backends (`--scale backend=2`): every change reaches every tab, whichever backend it is connected to
 - Automatic reconnect: if a tab's backend stops, the tab reconnects through nginx to a running one and gets the current room
+- No lost updates: each room has a version; a save based on an outdated copy is rejected and the action is retried on the fresh room
 
 ## Known issues
 
 - **Removing a duplicated song:** `remove_from_queue` removes the first copy of a track, not necessarily the one the user chose. Fix: remove by queue position instead of track id.
 - **Rooms are lost on restart (in-memory mode only):** without `MONGO_URL` rooms live in memory. With MongoDB they are kept.
 - **Database calls block briefly:** the service uses the synchronous PyMongo driver inside async endpoints, so each MongoDB call pauses the server for about a millisecond. Fine at this scale; fix: the async driver.
-- **Concurrent edits:** with several backend instances, two simultaneous changes to the same room can overwrite each other (lost update). To be handled in the multi-instance step.
 - **No "leave room":** users stay in `participants` after closing the tab, so they cannot rejoin with the same name (409) and still count in the skip vote majority.
 - **Sound may be blocked after a refresh:** Firefox and Safari refuse `play()` until the user clicks on the page (`NotAllowedError`); Chrome and Opera did not block it in our tests. Planned fix: a "Tap to listen" banner (styles already in `styles.css`).
 
@@ -255,4 +255,5 @@ Work in progress. One or more backends; rooms in MongoDB (Docker) or in memory. 
 - **Server owns playback state:** clients send actions (play, pause, skip), never positions, so there is one source of truth.
 - **No authentication:** anyone with the room code can change the room.
 - **Layered backend:** api / services / storage; clean or hexagonal architecture was considered too heavy for this size.
+- **Optimistic concurrency (version number) instead of locks:** conflicts are rare, so backends never wait for each other; a rejected save is retried (up to 5 times).
 - **MongoDB as the message bus:** backends never talk to each other; each one listens to MongoDB change streams and pushes changes to its own tabs, so backends stay stateless.
